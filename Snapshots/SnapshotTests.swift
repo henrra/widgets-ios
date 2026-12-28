@@ -34,8 +34,10 @@ struct SnapshotTests {
 
     @Test(arguments: [ColorScheme.light, .dark])
     func calendar(scheme: ColorScheme) throws {
-        func save(_ name: String, _ iso: String, _ weather: WeatherStatus) throws {
-            let view = MonthCalendarView(date: try Date(iso, strategy: .iso8601), weather: weather)
+        func save(_ name: String, _ iso: String, _ weather: WeatherStatus, busyDays: Set<Int> = []) throws {
+            let view = MonthCalendarView(
+                date: try Date(iso, strategy: .iso8601), weather: weather, busyDays: busyDays
+            )
             try self.save(view, name: name, size: Self.medium, margin: 20, scheme: scheme)
         }
         func loaded(_ temperature: Int, _ low: Int, _ high: Int, code: Int, city: String) -> WeatherStatus {
@@ -50,6 +52,37 @@ struct SnapshotTests {
         try save("calendrier-long", "2026-08-15T12:00:00Z",
                  loaded(-10, -12, -10, code: 61, city: "Saint-Germain-en-Laye"))
         try save("calendrier-sans-lieu", "2026-12-27T12:00:00Z", .noLocation)
+        // Des points, y compris aujourd'hui, avec des lignes normales puis serrées.
+        try save("calendrier-points", "2026-12-27T12:00:00Z", .sample, busyDays: [4, 10, 15, 16, 17, 24, 25, 27, 31])
+        try save("calendrier-points-6-semaines", "2026-08-15T12:00:00Z", .sample, busyDays: [1, 6, 14, 15, 16, 22, 31])
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func agenda(scheme: ColorScheme) throws {
+        let date = try Date("2026-12-27T12:00:00Z", strategy: .iso8601)
+        func event(_ title: String, _ hours: Double, length: Double = 1, allDay: Bool = false) -> CalendarEvent {
+            let start = date.addingTimeInterval(hours * 3600)
+            return CalendarEvent(title: title, start: start, end: start.addingTimeInterval(length * 3600), isAllDay: allDay)
+        }
+        func agenda(_ events: [CalendarEvent]) -> Agenda {
+            Agenda(events: events, at: date, maxLines: AgendaView.maxLines)
+        }
+        // Une journée pleine : journée entière, événement en cours, titre trop long.
+        let full = [
+            event("Anniversaire de Léa", -12, length: 24, allDay: true),
+            event("Voyage", -20, length: 30),
+            event("Déjeuner", -0.5),
+            event("Réunion avec toute l'équipe du projet et le client", 2),
+            event("Piscine", 6),
+            event("Cinéma", 8),
+        ]
+        let cases: [(name: String, agenda: Agenda?)] = [
+            ("agenda", .sample(at: date)), ("agenda-plein", agenda(full)),
+            ("agenda-vide", agenda([])), ("agenda-sans-acces", nil),
+        ]
+        for (name, agenda) in cases {
+            try save(AgendaView(date: date, agenda: agenda), name: name, size: Self.medium, margin: 20, scheme: scheme)
+        }
     }
 
     @Test(arguments: [ColorScheme.light, .dark])

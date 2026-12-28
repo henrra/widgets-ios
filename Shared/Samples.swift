@@ -31,3 +31,18 @@ extension ForecastStatus where Value == RainOutlook {
         return .loaded(RainOutlook(slots: slots, now: now), city: "Paris", staleSince: nil)
     }
 }
+
+extension Agenda {
+    static func sample(at date: Date, calendar: FrenchCalendar = FrenchCalendar()) -> Agenda {
+        let midnight = calendar.nextMidnight(after: date)
+        /// `hours` : à partir du prochain minuit, négatif pour aujourd'hui.
+        func event(_ title: String, _ hours: Double) -> CalendarEvent {
+            let start = midnight.addingTimeInterval(hours * 3600)
+            return CalendarEvent(title: title, start: start, end: start.addingTimeInterval(3600))
+        }
+        let events = [event("Dentiste", -10), event("Dîner", -5.5), event("Réunion", 9), event("Piscine", 18)]
+        // À midi, pour que l'exemple soit complet même le soir.
+        let noon = midnight.addingTimeInterval(-12 * 3600)
+        return Agenda(events: events, at: noon, maxLines: 5, calendar: calendar)
+    }
+}

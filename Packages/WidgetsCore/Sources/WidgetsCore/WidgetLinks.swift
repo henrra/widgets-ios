@@ -27,3 +27,20 @@ public enum WeatherLink {
         return components.url!
     }
 }
+
+/// Même principe pour l'app Calendrier d'Apple.
+public enum CalendarLink {
+    public static func widgetLink(for date: Date) -> URL {
+        URL(string: "widgets-rado://calendrier?date=\(Int(date.timeIntervalSinceReferenceDate))")!
+    }
+
+    /// `calshow:` ouvre Calendrier à une date, en secondes depuis le 1er janvier 2001.
+    /// Apple ne documente pas cette adresse, mais elle est utilisée depuis des années.
+    public static func appleCalendar(from url: URL) -> URL? {
+        guard url.scheme == "widgets-rado", url.host() == "calendrier",
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              let seconds = items.first(where: { $0.name == "date" })?.value.flatMap(Int.init)
+        else { return nil }
+        return URL(string: "calshow:\(seconds)")
+    }
+}

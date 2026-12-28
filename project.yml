@@ -28,6 +28,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: fr.rado.widgets
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Vos événements sont affichés dans les widgets. Ils restent sur votre iPhone.
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Votre position sert à afficher la météo dans les widgets.
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
     dependencies:
@@ -51,6 +52,7 @@ targets:
         # Sans cette clé, iOS ne donne jamais la position à un widget.
         NSWidgetWantsLocation: true
         NSLocationWhenInUseUsageDescription: Votre position sert à afficher la météo dans les widgets.
+        NSCalendarsFullAccessUsageDescription: Vos événements sont affichés dans les widgets. Ils restent sur votre iPhone.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     dependencies:

@@ -71,13 +71,16 @@ private struct BigTime: View {
 
     /// Le « : » du texte est posé trop bas. On le dessine donc, centré sur la hauteur des chiffres.
     private func colon(_ size: CGFloat) -> some View {
-        VStack(spacing: size * 0.22) {
+        // Calculé ici, car la fonction de `alignmentGuide` peut tourner hors du fil principal.
+        let halfDigit = size * Self.digitHeight / 2
+
+        return VStack(spacing: size * 0.22) {
             Circle().frame(width: size * Self.dot, height: size * Self.dot)
             Circle().frame(width: size * Self.dot, height: size * Self.dot)
         }
         .padding(.horizontal, size * Self.colonMargin)
         // La ligne de base est sous le centre, à une demi-hauteur de chiffre.
-        .alignmentGuide(.firstTextBaseline) { $0.height / 2 + size * Self.digitHeight / 2 }
+        .alignmentGuide(.firstTextBaseline) { $0.height / 2 + halfDigit }
     }
 }
 

@@ -8,11 +8,14 @@ struct MonthCalendarView: View {
 
     let date: Date
     let weather: WeatherStatus
+    /// Les jours qui ont au moins un événement.
+    let busyDays: Set<Int>
     private let calendar = FrenchCalendar()
 
-    init(date: Date, weather: WeatherStatus) {
+    init(date: Date, weather: WeatherStatus, busyDays: Set<Int> = []) {
         self.date = date
         self.weather = weather
+        self.busyDays = busyDays
     }
 
     var body: some View {
@@ -29,7 +32,7 @@ struct MonthCalendarView: View {
                 WeatherView(status: weather)
             }
             .frame(width: Self.sideWidth, alignment: .leading)
-            MonthGridView(month: calendar.month(containing: date))
+            MonthGridView(month: calendar.month(containing: date), busyDays: busyDays)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenText)
@@ -47,6 +50,7 @@ struct MonthCalendarView: View {
 /// Une ligne de titres, puis une ligne par semaine.
 private struct MonthGridView: View {
     let month: MonthGrid
+    let busyDays: Set<Int>
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     private static let weekColumnWidth: CGFloat = 30
@@ -88,12 +92,26 @@ private struct MonthGridView: View {
             ForEach(0..<7, id: \.self) { column in
                 day(week.days[column], cell: cell)
                     .frame(width: cell.width, height: cell.height)
+                    .overlay(alignment: .bottom) { eventDot(week.days[column]) }
             }
         }
     }
 
     private func weekColumn(_ text: String, height: CGFloat) -> some View {
         Text(verbatim: text).frame(width: Self.weekColumnWidth, height: height, alignment: .leading)
+    }
+
+    /// Un point sous les jours occupés. Blanc et un peu plus haut dans la pastille du jour.
+    @ViewBuilder
+    private func eventDot(_ number: Int?) -> some View {
+        if let number, busyDays.contains(number) {
+            let isToday = number == month.today
+            Circle()
+                .fill(isToday ? AnyShapeStyle(.white) : AnyShapeStyle(Theme.accent))
+                .frame(width: isToday ? 2.5 : 3, height: isToday ? 2.5 : 3)
+                .padding(.bottom, isToday ? 1 : 0)
+                .widgetAccentable()
+        }
     }
 
     @ViewBuilder

@@ -8,6 +8,7 @@ struct WidgetsBundle: WidgetBundle {
         ClockWidget()
         DigitalClockWidget()
         CalendarWidget()
+        AgendaWidget()
         RainWidget()
     }
 }

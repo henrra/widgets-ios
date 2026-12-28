@@ -57,7 +57,12 @@ Sombre par défaut, même si l'iPhone est en mode clair. Réglage « Apparence �
 - À gauche, environ un quart : « dim 27 » en grand, icône et température, « ↓5° ↑10° », ville.
 - À droite : le mois, avec les numéros de semaine (colonne « Sem »).
 - Aujourd'hui dans une pastille ronde. Pas d'heure dans ce widget.
+- Un point sous les jours qui ont un événement (EventKit).
 - Toucher la météo ouvre Météo d'Apple. Toucher le jour ou le calendrier ne fait rien.
+
+### Agenda (nouveau, sans modèle)
+- Rectangle. À gauche « dim 27 » et le nombre d'événements du jour. À droite, les prochains événements sur 14 jours, 5 lignes au plus.
+- Toucher ouvre Calendrier d'Apple.
 
 ### Horloge numérique (`reference/horloge-numerique.js.txt`)
 - L'heure sur une seule ligne, en SF condensée, avec le « : » bien centré.

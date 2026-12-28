@@ -3,6 +3,7 @@ import WidgetsCore
 
 struct ContentView: View {
     @State private var permission = LocationPermission()
+    @State private var calendar = CalendarPermission()
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -17,16 +18,33 @@ struct ContentView: View {
             .environment(\.colorScheme, .dark)
 
             location
+            events
 
             Text("Pour ajouter un widget, touchez longuement l'écran d'accueil, puis « Modifier ».")
                 .multilineTextAlignment(.center)
         }
         .padding()
-        // Le widget envoie ici le toucher sur la météo.
+        // Les widgets envoient ici le toucher sur la météo ou sur l'agenda.
         .onOpenURL { url in
-            if let weather = WeatherLink.appleWeather(from: url) {
-                openURL(weather)
+            if let target = WeatherLink.appleWeather(from: url) ?? CalendarLink.appleCalendar(from: url) {
+                openURL(target)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var events: some View {
+        switch calendar.status {
+        case .notDetermined:
+            Button("Autoriser le calendrier pour l'agenda") {
+                Task { await calendar.request() }
+            }
+            .buttonStyle(.borderedProminent)
+        case .fullAccess:
+            Label("Calendrier autorisé", systemImage: "checkmark.circle.fill")
+        default:
+            Text("Le calendrier est refusé. Pour voir vos événements, autorisez l'accès complet dans Réglages.")
+                .multilineTextAlignment(.center)
         }
     }
 
