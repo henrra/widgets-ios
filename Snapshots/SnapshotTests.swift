@@ -11,6 +11,7 @@ import WidgetsCore
 struct SnapshotTests {
     /// Tailles d'un iPhone de 402 points de large, comme dans reference/images.
     static let small = CGSize(width: 162, height: 162)
+    static let medium = CGSize(width: 342, height: 162)
 
     @Test(arguments: [ColorScheme.light, .dark])
     func clock(scheme: ColorScheme) throws {
@@ -18,10 +19,21 @@ struct SnapshotTests {
         try save(ClockView(time: ClockTime(hour: 10, minute: 10)), name: "horloge-aiguilles", size: Self.small, scheme: scheme)
     }
 
-    private func save(_ view: some View, name: String, size: CGSize, scheme: ColorScheme) throws {
+    @Test(arguments: [ColorScheme.light, .dark])
+    func calendar(scheme: ColorScheme) throws {
+        // Le jour du modèle, puis un mois de six semaines, où les lignes sont plus serrées.
+        for (name, iso) in [("calendrier", "2026-12-27T12:00:00Z"), ("calendrier-6-semaines", "2026-08-15T12:00:00Z")] {
+            let date = try Date(iso, strategy: .iso8601)
+            try save(MonthCalendarView(date: date), name: name, size: Self.medium, margin: 20, scheme: scheme)
+        }
+    }
+
+    private func save(
+        _ view: some View, name: String, size: CGSize, margin: CGFloat = 16, scheme: ColorScheme
+    ) throws {
         // Hors d'un widget, iOS n'ajoute ni la marge, ni le fond, ni les coins ronds : on les ajoute ici.
         let framed = view
-            .padding(16)
+            .padding(margin)
             .frame(width: size.width, height: size.height)
             .background(Theme.ground, in: .rect(cornerRadius: 24, style: .continuous))
             .environment(\.colorScheme, scheme)

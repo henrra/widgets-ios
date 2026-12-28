@@ -6,5 +6,6 @@ import WidgetKit
 struct WidgetsBundle: WidgetBundle {
     var body: some Widget {
         ClockWidget()
+        CalendarWidget()
     }
 }

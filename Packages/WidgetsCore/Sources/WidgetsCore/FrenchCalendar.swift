@@ -2,7 +2,7 @@ import Foundation
 
 /// Dates en français, avec les semaines ISO (lundi en premier).
 public struct FrenchCalendar: Sendable {
-    private let calendar: Calendar
+    let calendar: Calendar
 
     /// Le fuseau est un paramètre, pour que les tests ne dépendent pas de la machine.
     public init(timeZone: TimeZone = .current) {
@@ -29,5 +29,14 @@ public struct FrenchCalendar: Sendable {
         let today = calendar.startOfDay(for: date)
         // Ajouter un jour au calendrier grégorien ne renvoie jamais nil.
         return calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: today)!)
+    }
+
+    /// Les `count` prochains minuits.
+    public func midnights(after date: Date, count: Int) -> [Date] {
+        var result: [Date] = []
+        for _ in 0..<count {
+            result.append(nextMidnight(after: result.last ?? date))
+        }
+        return result
     }
 }

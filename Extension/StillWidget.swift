@@ -17,6 +17,7 @@ struct NothingIntent: AppIntent {
 /// Sans bouton, toucher un widget ouvre son app. Le bouton couvre donc tout le widget, marges comprises.
 struct StillWidget<Content: View>: View {
     let appearance: Appearance
+    var margin: CGFloat = 16
     @ViewBuilder let content: Content
     @Environment(\.colorScheme) private var systemScheme
 
@@ -25,7 +26,7 @@ struct StillWidget<Content: View>: View {
 
         Button(intent: NothingIntent()) {
             content
-                .padding(16)
+                .padding(margin)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.rect)
         }
