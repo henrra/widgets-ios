@@ -1,0 +1,110 @@
+// Pluie : les 30 prochaines minutes, puis les heures et les jours. Assorti au widget « Calendrier du mois ».
+const FULL = { maxWidth: "infinity", maxHeight: "infinity" }, LEFT = { maxWidth: "infinity", frameAlign: "leading" }, RIGHT = { maxWidth: "infinity", frameAlign: "trailing" };
+const FR = "fr-FR", INK = { light: "#2B0A4A", dark: "#FFFFFF" }, GRAY = { light: "#7A3E9D", dark: "#CDB5EE" }, SUN = { light: "#D6006C", dark: "#FF5CA0" }, RAIN = { linear: [{ light: "#F01446", dark: "#FF4868" }, { light: "#8A2BFF", dark: "#A66EFF" }], from: "top", to: "bottom" }, DRY = { light: "#2B0A4A26", dark: "#FFFFFF40" }, GROUND = { light: "#FBF7F4", dark: "#121214" };
+const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
+// Réglage « Apparence » : Automatique suit l'iPhone, sinon chaque couleur { light, dark } est remplacée par celle du mode choisi.
+const only = (x, mode) => Array.isArray(x) ? x.map(y => only(y, mode)) : !x || typeof x !== "object" ? x : x.light !== undefined && x.dark !== undefined ? x[mode] : Object.keys(x).reduce((copy, k) => { copy[k] = only(x[k], mode); return copy; }, { ...x });
+const dressed = (ctx, tree) => { const look = settingsOf(ctx).option; return look === "Sombre" ? only(tree, "dark") : look === "Clair" ? only(tree, "light") : tree; };
+const HOUR = 3600000, Q = 900000;
+const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
+
+const t = (s, font, weight = "regular", o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
+const soft = (s, font = 13, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
+const gap = () => Spacer({ minLength: 0 });
+
+const OPEN = "https://api.open-meteo.com/v1/forecast", GEO = "https://geocoding-api.open-meteo.com/v1/search";
+const read = async (url, name) => { const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status + " for " + name + ": " + (await r.text()).slice(0, 200)); return r.json(); };
+const find = async name => (await read(GEO + "?count=1&language=fr&format=json&name=" + encodeURIComponent(name), "city"))?.results?.[0];
+const lookup = async text => {
+  const hit = await find(text); if (hit || text.includes(",")) return hit;
+  const words = text.split(/\s+/), tries = [1, 2].filter(n => words.length > n).map(n => words.slice(0, -n).join(" ") + ", " + words.slice(-n).join(" "));
+  return (await Promise.all(tries.map(find))).find(Boolean);
+};
+
+// Une valeur est la somme du quart d'heure ou de l'heure qui PRÉCÈDE son heure : l'intervalle commence donc un pas plus tôt.
+const forecast = ctx => {
+  const w = ctx.state.w; if (!w) return null;
+  const hour = at => w.hours[Math.floor((at - w.hourFrom) / HOUR)], quarter = at => { const v = w.quarters[Math.floor((at - w.quarterFrom) / Q)]; return Number.isFinite(v) ? v : Number.isFinite(hour(at)) ? hour(at) / 4 : null; };
+  const q0 = Math.floor(ctx.now / Q) * Q, h0 = Math.floor(ctx.now / HOUR) * HOUR;
+  if (quarter(q0) === null) return null;
+  // Six heures au quart d'heure, puis heure par heure jusqu'à 24 h.
+  const slots = Array.from({ length: 24 }, (_, i) => ({ at: q0 + i * Q, mm: quarter(q0 + i * Q) ?? 0 }));
+  for (let at = Math.ceil((q0 + 24 * Q) / HOUR) * HOUR; at < ctx.now + 24 * HOUR && Number.isFinite(hour(at)); at += HOUR) slots.push({ at, mm: hour(at) });
+  const wet = slots[0].mm > 0, change = slots.find(s => s.mm > 0 !== wet), wait = change ? change.at - ctx.now : null, soon = wet || (wait !== null && wait <= 2 * Q);
+  return { wet, soon, wait, quarters: slots.slice(0, 12), hours: Array.from({ length: 12 }, (_, i) => ({ at: h0 + i * HOUR, mm: hour(h0 + i * HOUR) ?? 0 })), days: w.days.filter(d => d.at + 24 * HOUR > ctx.now) };
+};
+const duration = ms => { if (ms === null) return "24 h +"; const m = Math.max(5, Math.round(ms / 300000) * 5), h = Math.floor(m / 60); return m < 60 ? m + " min" : h < 6 && m % 60 ? h + " h " + String(m % 60).padStart(2, "0") : Math.round(m / 60) + " h"; };
+const mm = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString(FR) + " mm";
+
+widget = {
+  layout: 2,
+  settings: { location: { title: "Lieu", type: "text", default: "", reload: true }, option: { title: "Apparence", type: "list", choices: ["Automatique", "Sombre", "Clair"], default: "Sombre" } },
+  perSettings: ["w", "place", "err"],
+  initialState: { w: null, place: "", err: "" },
+  refreshMinutes: 15,
+  async load(ctx) {
+    const typed = settingsOf(ctx).location.trim(), s = ctx.state, none = err => { s.w = null; s.place = ""; s.err = err; };
+    let here, place;
+    if (typed) {
+      here = await lookup(typed); if (!here) return none("city");
+      place = here.name + ", " + (["US", "CA", "AU"].includes(here.country_code) && here.admin1 ? here.admin1 : here.country ?? "");
+    } else {
+      try { here = await location.current({ maxAge: 600, place: true }); } catch (e) { if (!s.w) throw e; return none("location"); }
+      place = here.place?.city ?? here.place?.name ?? "";
+    }
+    const lat = here.latitude.toFixed(2), lon = here.longitude.toFixed(2);
+    const d = await read(OPEN + "?latitude=" + lat + "&longitude=" + lon + "&minutely_15=precipitation&hourly=precipitation&daily=precipitation_sum&models=meteofrance_seamless&forecast_days=4&timezone=auto&timeformat=unixtime", "rain");
+    if (!Array.isArray(d?.hourly?.precipitation) || !(d.hourly.time?.[0] > 0)) throw new Error("rain: no hours");
+    const q = d.minutely_15, past = q?.time?.[0] > 0 ? Math.max(0, Math.floor((Date.now() / 1000 - q.time[0]) / 900)) : 0;
+    s.w = { lat, lon, at: Date.now(), hourFrom: d.hourly.time[0] * 1000 - HOUR, hours: d.hourly.precipitation, quarterFrom: ((q?.time?.[0] ?? 0) + past * 900) * 1000 - Q, quarters: (q?.precipitation ?? []).slice(past, past + 40),
+      days: (d.daily?.time ?? []).map((at, i) => ({ at: at * 1000, mm: d.daily.precipitation_sum?.[i] ?? 0 })) };
+    s.place = place; s.err = "";
+  },
+  actions: { async refresh(ctx) { await widget.load(ctx); } },
+  leftOut: { small: ["refresh"], medium: ["refresh"] },
+  // Le compte à rebours avance à chaque quart d'heure entre deux chargements.
+  timeline(ctx) { const next = Math.floor(ctx.now / Q) * Q + Q; return Array.from({ length: 12 }, (_, i) => ({ at: next + i * Q, state: {} })); },
+  relevantNow: ctx => !!forecast(ctx)?.soon,
+  render: ctx => dressed(ctx, widget.view(ctx)),
+  view(ctx) {
+    const f = ctx.family, W = ctx.width, H = ctx.height, { w, err, place } = ctx.state, r = forecast(ctx), old = w && ctx.now - w.at > 2 * HOUR, zone = ctx.timeZone;
+    const root = { containerBackground: GROUND, tint: SUN, color: INK, lineGap: 3, padding: 4, ...FULL }, col = { align: "leading", spacing: 0 };
+    const clock = at => formatOf(ctx.units.hours === 12 ? "en-US" : FR, ctx.units.hours === 12 ? { hour: "numeric", minute: "2-digit", timeZone: zone } : { hour: "2-digit", minute: "2-digit", timeZone: zone }).format(new Date(at));
+    const where = (font, o) => old ? Text({ date: w.at, style: "relative", font, color: GRAY, lineLimit: 1, minScale: 0.7, ...o }) : soft(w ? place || "Ici" : err === "city" ? "Ville inconnue" : err || ctx.loadError ? "Sans lieu" : "En attente", font, { minScale: 0.7, ...o });
+    // Le verdict : combien de temps encore au sec, ou avant la pluie, ou avant qu'elle cesse. En bleu si la pluie touche les 30 minutes.
+    const label = !r ? "Pluie" : r.wet ? "Pluie encore" : r.soon ? "Pluie dans" : "Sec encore", accent = r?.soon ? SUN : INK;
+    const verdict = font => VStack({ align: "leading", spacing: 2, ...LEFT }, soft(label, 15, LEFT), t(r ? duration(r.wait) : "–", font, "bold", { color: accent, minScale: 0.7, accentable: true, ...LEFT }));
+    const half = font => soft("D'ici 30 min : " + (!r ? "–" : r.soon ? "pluie" : "sec"), font, { minScale: 0.7, ...LEFT });
+    const icon = size => Icon(r?.soon ? "umbrella" : r ? "cloud" : "cloud-rain", { font: size, style: "fill", color: r?.soon ? SUN : GRAY, label: r?.soon ? "Pluie proche" : "Pas de pluie proche" });
+    // Une barre par intervalle, un point quand c'est sec. first : combien de barres en blanc (les 30 prochaines minutes).
+    const bars = (list, wide, high, first, least) => { const step = wide / 12, b = Math.min(12, step * 0.6), top = Math.max(least, ...list.map(s => s.mm));
+      return HStack({ align: "bottom", spacing: step - b, height: high, width: wide, frameAlign: "bottomLeading", label: list.some(s => s.mm > 0) ? "Pluie prévue" : "Pas de pluie prévue" },
+        list.map((s, i) => Capsule({ width: b, height: s.mm > 0 ? Math.max(b * 1.6, high * s.mm / top) : b, fill: i < first ? (s.mm > 0 ? INK : { light: "#2B0A4ABF", dark: "#FFFFFFBF" }) : s.mm > 0 ? RAIN : DRY }))); };
+    const empty = Array.from({ length: 12 }, () => ({ mm: 0 })), ends = (a, b, wide) => HStack({ spacing: 0, width: wide }, soft(a), gap(), soft(b));
+    const quarters = (wide, high) => VStack({ ...col, spacing: 6 }, soft("3 prochaines heures", 15), bars(r?.quarters ?? empty, wide, high, r ? r.quarters.filter(s => s.at - ctx.now <= 2 * Q).length : 0, 0.6), ends("Maintenant", r ? clock(r.quarters[0].at + 3 * HOUR) : "+ 3 h", wide));
+    const total = r ? r.hours.reduce((sum, h) => sum + h.mm, 0) : 0;
+    const hours = (wide, high) => VStack({ ...col, spacing: 6 }, HStack({ spacing: 8, width: wide }, soft("12 prochaines heures", 15, LEFT), t(r ? mm(total) : "–", 15, "semibold")), bars(r?.hours ?? empty, wide, high, 0, 2), ends(r ? clock(r.hours[0].at) : "Maintenant", r ? clock(r.hours[0].at + 12 * HOUR) : "+ 12 h", wide));
+    const days = wide => { const list = (r?.days ?? []).slice(0, 4), top = Math.max(5, ...list.map(d => d.mm)), bar = wide - 60 - 64 - 24;
+      return VStack({ ...col, spacing: 12 }, list.map((d, i) => HStack({ spacing: 12, width: wide, height: 20 }, t(i ? formatOf(FR, { weekday: "short", timeZone: zone }).format(new Date(d.at + 12 * HOUR)).replace(".", "") : "Auj.", 15, "semibold", { width: 60, frameAlign: "leading" }),
+        ZStack({ align: "leading", width: bar, height: 8, clip: "capsule" }, Rectangle({ fill: { light: "#2B0A4A1F", dark: "#FFFFFF26" }, width: bar, height: 8 }), d.mm > 0 ? Rectangle({ fill: { ...RAIN, from: "trailing", to: "leading" }, width: Math.max(4, bar * d.mm / top), height: 8 }) : null), soft(mm(d.mm), 15, { width: 64, frameAlign: "trailing", minScale: 0.7 })))); };
+    // Toucher la prévision ouvre l'app Météo d'Apple au même endroit.
+    const tap = block => (w?.lat ? Link("https://weather.apple.com/?lat=" + w.lat + "&lng=" + w.lon, block) : block);
+
+    if (f === "small") return VStack({ ...root, ...col }, HStack({ spacing: 6, ...LEFT }, where(13, LEFT), icon(28)), gap(), verdict(34), gap(), half(13));
+    if (f === "medium") return HStack({ ...root, spacing: 20 }, tap(VStack({ ...col, width: 112, maxHeight: "infinity" }, where(13, LEFT), gap(), verdict(34), gap(), half(13))), quarters(W - 40 - 132, H - 40 - 46));
+
+    const again = Button({ action: "refresh" }, Icon("arrow-clockwise", { label: "Actualiser", font: 17, color: GRAY, width: 32, height: 32, frameAlign: "topTrailing" }));
+    const top = wide => [HStack({ align: "top", spacing: 8, height: 32, width: wide }, t("Pluie", 17, "semibold"), where(17, LEFT), f === "extraWide" ? null : again), tap(HStack({ spacing: 12, width: wide, height: 86 }, VStack({ align: "leading", spacing: 4, ...LEFT }, verdict(34), half(15)), icon(48)))];
+    if (f === "large") return VStack({ ...root, ...col }, top(W - 40), gap(), quarters(W - 40, 44), gap(), hours(W - 40, 44));
+    if (f === "extraLarge") return VStack({ ...root, ...col }, top(W - 40), gap(), quarters(W - 40, 64), gap(), hours(W - 40, 64), gap(), days(W - 40));
+    const c = (W - 72) / 2, side = { ...col, width: c, maxHeight: "infinity" };
+    return HStack({ ...root, align: "top", spacing: 32 }, VStack(side, top(c), gap(), quarters(c, 110)), VStack(side, HStack({ align: "top", spacing: 8, height: 32, width: c }, t("Ensuite", 17, "semibold", LEFT), again), gap(), hours(c, 80), gap(), days(c)));
+  },
+  extraWide: ctx => widget.render(ctx),
+  lockScreen: {
+    circular: ctx => { const r = forecast(ctx); return VStack({ spacing: 0 }, Icon(r?.soon ? "umbrella" : "cloud", { font: 17, style: "fill", label: r?.soon ? "Pluie proche" : "Pas de pluie proche" }), Text(r ? duration(r.wait) : "–", { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.6 })); },
+    rectangular: ctx => { const r = forecast(ctx); return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(!r ? "Pluie" : (r.wet ? "Pluie encore " : r.soon ? "Pluie dans " : "Sec encore ") + duration(r.wait), { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.7 }),
+      Text(!r ? "En attente" : "D'ici 30 min : " + (r.soon ? "pluie" : "sec"), { font: 15, color: "secondary", lineLimit: 1, minScale: 0.7 })); },
+    inline: ctx => { const r = forecast(ctx); return Text(!r ? "Pluie : en attente" : (r.wet ? "Pluie encore " : r.soon ? "Pluie dans " : "Sec encore ") + duration(r.wait)); },
+  },
+};

@@ -1,0 +1,15 @@
+# Compilation Xcode
+build/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+
+# Clés et certificats : jamais dans le dépôt
+*.p8
+*.p12
+*.mobileprovision
+.env
+
+# Produits par les outils
+.build/
+Generated/

@@ -1,0 +1,73 @@
+# Décrit le projet Xcode. `xcodegen generate` en fait Widgets.xcodeproj, qui n'est pas dans le dépôt.
+name: Widgets
+
+options:
+  bundleIdPrefix: fr.rado
+  developmentLanguage: fr
+  deploymentTarget:
+    iOS: "27.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"  # iPhone seulement
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+
+packages:
+  WidgetsCore:
+    path: Packages/WidgetsCore
+
+targets:
+  Widgets:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.rado.widgets
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+    dependencies:
+      - package: WidgetsCore
+      - target: WidgetsExtension
+
+  WidgetsExtension:
+    type: app-extension
+    platform: iOS
+    sources: [Extension, Shared]
+    settings:
+      base:
+        # Doit commencer par l'identifiant de l'app.
+        PRODUCT_BUNDLE_IDENTIFIER: fr.rado.widgets.extension
+    info:
+      path: Generated/Extension-Info.plist
+      properties:
+        CFBundleDisplayName: Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - package: WidgetsCore
+
+  # Dessine les widgets en PNG. Voir .github/workflows/ios.yml.
+  WidgetsSnapshots:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Snapshots]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.rado.widgets.snapshots
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Widgets
+
+schemes:
+  Widgets:
+    build:
+      targets:
+        Widgets: all
+    test:
+      targets: [WidgetsSnapshots]

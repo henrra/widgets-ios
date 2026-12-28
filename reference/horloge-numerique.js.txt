@@ -1,0 +1,61 @@
+// Horloge numérique, assortie au widget « Calendrier du mois ». L'heure est un texte vivant : iOS la tient à jour lui-même.
+const FULL = { maxWidth: "infinity", maxHeight: "infinity" }, MID = { maxWidth: "infinity", frameAlign: "center", textAlign: "center" };
+const FR = "fr-FR", INK = { light: "#2B0A4A", dark: "#FFFFFF" }, GRAY = { light: "#7A3E9D", dark: "#CDB5EE" }, SUN = { light: "#D6006C", dark: "#FF5CA0" }, GROUND = { light: "#FBF7F4", dark: "#121214" };
+// Un dégradé vif du violet (0) au rouge (1), plus lumineux en mode sombre.
+const FADE = [[138, 43, 255], [214, 0, 150], [240, 20, 70]], NIGHT = [[166, 110, 255], [255, 80, 185], [255, 72, 104]];
+const mix = (stops, k, alpha) => { const i = k < 0.5 ? 0 : 1, u = k * 2 - i; return "#" + stops[i].map((a, n) => Math.round(a + (stops[i + 1][n] - a) * u).toString(16).padStart(2, "0")).join("").toUpperCase() + alpha; };
+const fade = (k, alpha = "") => ({ light: mix(FADE, k, alpha), dark: mix(NIGHT, k, alpha) });
+const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
+// Réglage « Apparence » : Automatique suit l'iPhone, sinon chaque couleur { light, dark } est remplacée par celle du mode choisi.
+const only = (x, mode) => Array.isArray(x) ? x.map(y => only(y, mode)) : !x || typeof x !== "object" ? x : x.light !== undefined && x.dark !== undefined ? x[mode] : Object.keys(x).reduce((copy, k) => { copy[k] = only(x[k], mode); return copy; }, { ...x });
+const dressed = (ctx, tree) => { const look = settingsOf(ctx).option; return look === "Sombre" ? only(tree, "dark") : look === "Clair" ? only(tree, "light") : tree; };
+
+const DAY = 86400000, HOUR = 3600000;
+const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;
+const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
+const numbersOf = (now, zone) => { const p = {}; for (const { type, value } of formatOf("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date(now))) p[type] = +value; return p; };
+const partsOf = day => { const d = new Date(day * DAY); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, n: d.getUTCDate(), weekday: d.getUTCDay() }; };
+const sayDay = (day, options) => formatOf(FR, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
+const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
+const weekNumber = day => { const thursday = day - (partsOf(day).weekday + 6) % 7 + 3; return 1 + Math.floor((thursday - dayAt(partsOf(thursday).year, 1, 1)) / 7); };
+
+const t = (s, font, weight = "regular", o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
+const soft = (s, font = 13, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
+const cap = s => s[0].toUpperCase() + s.slice(1), gap = () => Spacer({ minLength: 0 });
+
+widget = {
+  layout: 2,
+  settings: { option: { title: "Apparence", type: "list", choices: ["Automatique", "Sombre", "Clair"], default: "Sombre" } },
+  initialState: {},
+  refreshMinutes: 60,
+  // Les points avancent à chaque heure, la date change à minuit.
+  timeline(ctx) {
+    const nights = midnights(ctx.now), next = Math.ceil((ctx.now + 1000) / HOUR) * HOUR;
+    const hours = Array.from({ length: 8 }, (_, i) => ({ at: next + i * HOUR, state: {} })).filter(h => !nights.some(n => Math.abs(n.at - h.at) < 5000));
+    return [...hours, ...nights].sort((a, b) => a.at - b.at);
+  },
+  // Tout le widget est un bouton sans effet : le toucher n'ouvre aucune app.
+  actions: { async rien() {} },
+  render: ctx => dressed(ctx, Button({ action: "rien", containerBackground: GROUND, tint: SUN, color: INK, fullBleed: true, padding: 0, margin: 8, ...FULL }, widget.view(ctx))),
+  view(ctx) {
+    const f = ctx.family, W = ctx.width - 40, p = numbersOf(ctx.now, ctx.timeZone), today = dayAt(p.year, p.month, p.day);
+    const root = { lineGap: 3, padding: 12, spacing: 0, ...FULL };
+    const clock = (font, height) => Text(String(p.hour).padStart(2, "0") + ":" + String(p.minute).padStart(2, "0"), { liveClock: ctx.timeZone, font, height, weight: "bold", fontWidth: "compressed", color: INK, lineLimit: 1, minScale: 0.4, accentable: true, ...MID });
+    // Un point par heure : passées en bleu doux, l'heure en cours en bleu vif, à venir en gris. from : la première heure de la rangée.
+    const dots = (from, n, w) => Dots({ data: Array.from({ length: n }, (_, i) => (from + i < p.hour ? fade((from + i) / 23, "99") : from + i === p.hour ? fade((from + i) / 23) : 0)), columns: n, gap: 0.45, color: SUN, empty: { light: "#2B0A4A26", dark: "#FFFFFF38" }, label: "Heures de la journée", width: w, height: w / n });
+    const date = font => t(cap(sayDay(today, { weekday: "long", day: "numeric", month: "long" })), font, "semibold", { minScale: 0.7 });
+    // L'année : un point par jour.
+    const first = dayAt(p.year, 1, 1), days = dayAt(p.year + 1, 1, 1) - first, done = today - first, count = soft("Semaine " + weekNumber(today) + " · jour " + (done + 1) + " sur " + days, 15);
+    const year = (w, columns) => Dots({ data: Array.from({ length: days }, (_, i) => (i <= done ? fade(i / (days - 1)) : 0)), columns, gap: 0.3, color: SUN, today: done, label: "Jours passés de l'année", width: w, height: w / columns * Math.ceil(days / columns) });
+
+    // Le matin au-dessus, l'après-midi en dessous.
+    const face = (w, font, height) => [dots(0, 12, w), gap(), clock(font, height), gap(), dots(12, 12, w)];
+    if (f === "small") return VStack(root, face(W, 84, 92));
+    if (f === "medium") return VStack(root, date(17), gap(), clock(76, 80), gap(), dots(0, 24, W));
+    if (f === "large") return VStack(root, face(W, 180, 200), Spacer({ minLength: 8, maxHeight: 14 }), date(20), VStack({ padding: { top: 6 } }, count));
+    if (f === "extraLarge") return VStack(root, face(W, 180, 200), Spacer({ minLength: 14, maxHeight: 20 }), date(20), VStack({ padding: { top: 6, bottom: 16 } }, count), year(W, 31));
+    const w = (W - 40) / 2;
+    return HStack({ ...root, spacing: 40 }, VStack({ spacing: 0, width: w, maxHeight: "infinity" }, face(w, 200, 220)), VStack({ align: "leading", spacing: 12, width: w }, date(20), count, year(w, 26)));
+  },
+  extraWide: ctx => widget.render(ctx),
+};

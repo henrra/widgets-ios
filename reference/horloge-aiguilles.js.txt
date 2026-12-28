@@ -1,0 +1,62 @@
+// Horloge à aiguilles, assortie au widget « Calendrier du mois ».
+const FULL = { maxWidth: "infinity", maxHeight: "infinity" }, LEFT = { maxWidth: "infinity", frameAlign: "leading" };
+const FR = "fr-FR", INK = { light: "#2B0A4A", dark: "#FFFFFF" }, GRAY = { light: "#7A3E9D", dark: "#CDB5EE" }, SUN = { light: "#E8104F", dark: "#FF4868" }, GROUND = { light: "#FBF7F4", dark: "#121214" };
+const VIOLET = { light: "#8A2BFF", dark: "#A66EFF" };
+const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
+// Réglage « Apparence » : Automatique suit l'iPhone, sinon chaque couleur { light, dark } est remplacée par celle du mode choisi.
+const only = (x, mode) => Array.isArray(x) ? x.map(y => only(y, mode)) : !x || typeof x !== "object" ? x : x.light !== undefined && x.dark !== undefined ? x[mode] : Object.keys(x).reduce((copy, k) => { copy[k] = only(x[k], mode); return copy; }, { ...x });
+const dressed = (ctx, tree) => { const look = settingsOf(ctx).option; return look === "Sombre" ? only(tree, "dark") : look === "Clair" ? only(tree, "light") : tree; };
+
+const DAY = 86400000, MINUTE = 60000;
+const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;
+const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
+const numbersOf = (now, zone) => { const p = {}; for (const { type, value } of formatOf("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date(now))) p[type] = +value; return p; };
+const partsOf = day => { const d = new Date(day * DAY); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, n: d.getUTCDate(), weekday: d.getUTCDay() }; };
+const sayDay = (day, options) => formatOf(FR, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
+const weekNumber = day => { const thursday = day - (partsOf(day).weekday + 6) % 7 + 3; return 1 + Math.floor((thursday - dayAt(partsOf(thursday).year, 1, 1)) / 7); };
+
+const t = (s, font, weight = "regular", o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
+const soft = (s, font = 13, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
+
+// Le cadran, de diamètre d : 12, 3, 6 et 9, huit traits, deux aiguilles. at() : un point à l'angle a (0 en haut) et à la distance k (0.5 : le bord).
+const at = (a, k) => [0.5 + k * Math.sin(a * Math.PI / 180), 0.5 - k * Math.cos(a * Math.PI / 180)];
+const MARKS = [30, 60, 120, 150, 210, 240, 300, 330];
+const dial = (d, font, p) => {
+  const r = d / 2 - font * 0.8, hand = (a, k, color, w) => Path({ d: [["M", ...at(a, 0)], ["L", ...at(a, k)]], width: d, height: d, stroke: color, lineWidth: w, lineCap: "round" });
+  return ZStack({ width: d, height: d, label: p.hour + " h " + String(p.minute).padStart(2, "0") },
+    Path({ d: MARKS.flatMap(a => [["M", ...at(a, 0.41)], ["L", ...at(a, 0.46)]]), width: d, height: d, stroke: { light: "#8A2BFF99", dark: "#A66EFF99" }, lineWidth: d * 0.022, lineCap: "round" }),
+    [["12", 0, -r], ["3", r, 0], ["6", 0, r], ["9", -r, 0]].map(([s, x, y]) => t(s, font, s === "12" ? "bold" : "semibold", { color: s === "12" ? INK : GRAY, offset: { x, y } })),
+    hand((p.hour % 12 + p.minute / 60) * 30, 0.2, VIOLET, d * 0.06),
+    hand(p.minute * 6, 0.31, SUN, d * 0.04));
+};
+
+widget = {
+  layout: 2,
+  settings: { option: { title: "Apparence", type: "list", choices: ["Automatique", "Sombre", "Clair"], default: "Sombre" } },
+  initialState: {},
+  refreshMinutes: 15,
+  // Une image par minute, pour l'heure qui vient.
+  timeline(ctx) { const next = Math.floor(ctx.now / MINUTE) * MINUTE + MINUTE; return Array.from({ length: 60 }, (_, i) => ({ at: next + i * MINUTE, state: {} })); },
+  // Tout le widget est un bouton sans effet : le toucher n'ouvre aucune app.
+  actions: { async rien() {} },
+  render: ctx => dressed(ctx, Button({ action: "rien", containerBackground: GROUND, tint: SUN, color: INK, fullBleed: true, padding: 0, margin: 8, ...FULL }, widget.view(ctx))),
+  view(ctx) {
+    const f = ctx.family, W = ctx.width, H = ctx.height, p = numbersOf(ctx.now, ctx.timeZone), today = dayAt(p.year, p.month, p.day);
+    const root = { lineGap: 3, padding: 8, ...FULL };
+    const short = sayDay(today, { weekday: "short" }).replace(".", "") + " " + p.day, month = sayDay(today, { month: "long" });
+    // L'année : un point par jour.
+    const first = dayAt(p.year, 1, 1), days = dayAt(p.year + 1, 1, 1) - first, done = today - first;
+    const year = (w, columns) => Dots({ data: Array.from({ length: days }, (_, i) => (i <= done ? 1 : 0)), columns, gap: 0.3, color: SUN, today: done, label: "Jours passés de l'année", width: w, height: w / columns * Math.ceil(days / columns) });
+
+    if (f === "small") return ZStack(root, dial(Math.min(W, H) - 32, 15, p));
+    if (f === "medium") return HStack({ ...root, spacing: 28 }, dial(H - 32, 15, p),
+      VStack({ align: "leading", spacing: 6, ...LEFT }, t(short, 34, "bold", { minScale: 0.7 }), soft(month + " · S" + weekNumber(today), 17, { minScale: 0.7 })));
+    const count = "Semaine " + weekNumber(today) + " · jour " + (done + 1) + " sur " + days;
+    if (f === "large") return VStack({ ...root, spacing: 6 }, dial(H - 32 - 62, 28, p), t(short + " " + month, 20, "bold", { minScale: 0.7 }), soft(count, 15));
+    if (f === "extraLarge") return VStack({ ...root, spacing: 12 }, dial(290, 28, p), t(short + " " + month, 20, "bold", { minScale: 0.7 }), soft(count, 15), year(W - 40, 31));
+    const w = W - H - 40;
+    return HStack({ ...root, spacing: 40 }, dial(H - 40, 34, p),
+      VStack({ align: "leading", spacing: 12, width: w }, t(short + " " + month + " · S" + weekNumber(today), 28, "bold", { minScale: 0.7 }), year(w, 26)));
+  },
+  extraWide: ctx => widget.render(ctx),
+};

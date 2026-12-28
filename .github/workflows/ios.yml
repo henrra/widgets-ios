@@ -1,0 +1,69 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    # Pas de lancement pour la documentation.
+    paths-ignore: ["**.md", "reference/**", ".gitignore"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouvel envoi annule le lancement précédent.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  logique:
+    name: Tests de la logique
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: swift:6.4
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test
+        working-directory: Packages/WidgetsCore
+
+  images:
+    name: Compilation et images
+    # Le Mac ne démarre que si la logique est bonne.
+    needs: logique
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      XCODEGEN_VERSION: 2.49.1
+      XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Installer XcodeGen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Créer le projet Xcode
+        run: xcodegen generate
+
+      - name: Compiler et dessiner les widgets
+        env:
+          TEST_RUNNER_SNAPSHOT_DIR: ${{ github.workspace }}/images
+        run: |
+          set -o pipefail
+          mkdir -p images
+          xcodebuild test \
+            -project Widgets.xcodeproj \
+            -scheme Widgets \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            CODE_SIGN_IDENTITY=- \
+            | xcbeautify --renderer github-actions
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: images-widgets
+          path: images/*.png
+          if-no-files-found: error

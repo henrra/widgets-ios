@@ -1,0 +1,33 @@
+import Foundation
+
+/// Dates en français, avec les semaines ISO (lundi en premier).
+public struct FrenchCalendar: Sendable {
+    private let calendar: Calendar
+
+    /// Le fuseau est un paramètre, pour que les tests ne dépendent pas de la machine.
+    public init(timeZone: TimeZone = .current) {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = timeZone
+        self.calendar = calendar
+    }
+
+    /// Numéro de semaine ISO, de 1 à 53.
+    public func weekNumber(of date: Date) -> Int {
+        calendar.component(.weekOfYear, from: date)
+    }
+
+    /// Le jour en court, par exemple « dim 27 ».
+    public func shortDay(of date: Date) -> String {
+        let names = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"]
+        // `weekday` va de 1 (dimanche) à 7 (samedi), quel que soit le premier jour de la semaine.
+        let weekday = calendar.component(.weekday, from: date)
+        return "\(names[weekday - 1]) \(calendar.component(.day, from: date))"
+    }
+
+    /// Le début du jour suivant. Tient compte des jours de 23 h et de 25 h.
+    public func nextMidnight(after date: Date) -> Date {
+        let today = calendar.startOfDay(for: date)
+        // Ajouter un jour au calendrier grégorien ne renvoie jamais nil.
+        return calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: today)!)
+    }
+}
