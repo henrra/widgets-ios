@@ -20,6 +20,19 @@ struct SnapshotTests {
     }
 
     @Test(arguments: [ColorScheme.light, .dark])
+    func digitalClock(scheme: ColorScheme) throws {
+        func save(_ name: String, _ hour: Int, _ minute: Int, day: String? = nil) throws {
+            let view = DigitalClockView(time: ClockTime(hour: hour, minute: minute), day: day)
+            let size = day == nil ? Self.small : Self.medium
+            try self.save(view, name: "horloge-numerique-\(name)", size: size, margin: 20, scheme: scheme)
+        }
+        // 22 h 10, comme le modèle, puis des chiffres larges le matin.
+        try save("petit", 22, 10)
+        try save("petit-matin", 8, 8)
+        try save("moyen", 22, 10, day: "Dimanche 27 décembre")
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
     func calendar(scheme: ColorScheme) throws {
         func save(_ name: String, _ iso: String, _ weather: WeatherStatus) throws {
             let view = MonthCalendarView(date: try Date(iso, strategy: .iso8601), weather: weather)

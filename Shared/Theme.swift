@@ -30,6 +30,27 @@ enum Theme {
     static let rainBottom = ThemeColor(light: 0x8A2BFF, dark: 0xA66EFF)
     static let rainTop = ThemeColor(light: 0xF01446, dark: 0xFF4868)
 
+    /// Couleur d'une heure de la journée : du violet (0 h) au rouge (23 h), en passant par le rose.
+    static func hour(_ hour: Int) -> ThemeColor {
+        let position = Double(hour) / 23
+        return ThemeColor(
+            light: blend([0x8A2BFF, 0xD60096, 0xF01446], at: position),
+            dark: blend([0xA66EFF, 0xFF50B9, 0xFF4868], at: position)
+        )
+    }
+
+    /// Mélange trois couleurs : la première à 0, la deuxième à 0,5, la troisième à 1.
+    private static func blend(_ stops: [UInt32], at position: Double) -> UInt32 {
+        let index = position < 0.5 ? 0 : 1
+        let share = position * 2 - Double(index)
+        // Rouge, vert et bleu sont mélangés séparément.
+        return [16, 8, 0].reduce(UInt32(0)) { result, shift in
+            let from = Double(stops[index] >> shift & 0xFF)
+            let to = Double(stops[index + 1] >> shift & 0xFF)
+            return result | UInt32((from + (to - from) * share).rounded()) << shift
+        }
+    }
+
     /// Pastille du jour, identique en clair et en sombre.
     static let today = LinearGradient(
         colors: [Color(hex: 0x8A2BFF), Color(hex: 0xE0104F)],

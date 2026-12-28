@@ -17,7 +17,7 @@ struct ClockView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(time.hour) h \(time.minute.formatted(.number.precision(.integerLength(2))))")
+        .accessibilityLabel(time.spokenText)
     }
 
     private func dial(diameter: CGFloat) -> some View {

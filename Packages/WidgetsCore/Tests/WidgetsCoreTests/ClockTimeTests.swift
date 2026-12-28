@@ -17,6 +17,10 @@ struct ClockTimeTests {
         #expect(abs(time.minuteAngle - minuteAngle) < 0.001)
     }
 
+    @Test func spokenText() {
+        #expect(ClockTime(hour: 9, minute: 5).spokenText == "9 h 05")
+    }
+
     @Test func usesTimeZone() throws {
         let date = try Date("2026-12-27T23:30:00Z", strategy: .iso8601)
         let paris = try #require(TimeZone(identifier: "Europe/Paris"))

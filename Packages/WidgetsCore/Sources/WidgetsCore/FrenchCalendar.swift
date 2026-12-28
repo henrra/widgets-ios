@@ -24,6 +24,19 @@ public struct FrenchCalendar: Sendable {
         return "\(names[weekday - 1]) \(calendar.component(.day, from: date))"
     }
 
+    /// La date en long, par exemple « Dimanche 27 décembre » ou « Vendredi 1er janvier ».
+    public func longDay(of date: Date) -> String {
+        let days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"]
+        let months = [
+            "janvier", "février", "mars", "avril", "mai", "juin",
+            "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+        ]
+        let day = calendar.component(.day, from: date)
+        let name = days[calendar.component(.weekday, from: date) - 1]
+        let month = months[calendar.component(.month, from: date) - 1]
+        return "\(name) \(day == 1 ? "1er" : "\(day)") \(month)"
+    }
+
     /// Le début du jour suivant. Tient compte des jours de 23 h et de 25 h.
     public func nextMidnight(after date: Date) -> Date {
         let today = calendar.startOfDay(for: date)

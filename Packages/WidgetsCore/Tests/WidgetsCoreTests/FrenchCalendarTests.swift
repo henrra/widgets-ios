@@ -30,6 +30,15 @@ struct FrenchCalendarTests {
     }
 
     @Test(arguments: [
+        ("2026-12-27T12:00:00Z", "Dimanche 27 décembre"),
+        ("2026-12-31T23:30:00Z", "Vendredi 1er janvier"),  // déjà 2027 à Paris
+        ("2026-08-15T12:00:00Z", "Samedi 15 août"),
+    ])
+    func longDay(iso: String, expected: String) throws {
+        #expect(paris.longDay(of: try date(iso)) == expected)
+    }
+
+    @Test(arguments: [
         ("2026-12-27T12:00:00Z", "2026-12-27T23:00:00Z"),
         ("2027-03-28T00:30:00Z", "2027-03-28T22:00:00Z"),  // passage à l'heure d'été
         ("2026-10-25T00:30:00Z", "2026-10-25T23:00:00Z"),  // passage à l'heure d'hiver

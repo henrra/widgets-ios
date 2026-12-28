@@ -19,6 +19,11 @@ public struct ClockTime: Equatable, Sendable {
         )
     }
 
+    /// Lu par VoiceOver : « 9 h 05 ».
+    public var spokenText: String {
+        "\(hour) h " + String(format: "%02d", minute)
+    }
+
     /// Angle de l'aiguille des heures, en degrés : 0 en haut, sens horaire.
     public var hourAngle: Double {
         (Double(hour % 12) + Double(minute) / 60) * 30
