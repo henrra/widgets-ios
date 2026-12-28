@@ -27,6 +27,8 @@ enum Theme {
     static let minuteHand = ThemeColor(light: 0xE8104F, dark: 0xFF4868)
     static let cloud = ThemeColor(light: 0x8A2BFF, dark: 0xB07CFF)
     static let sun = ThemeColor(light: 0xE07000, dark: 0xFFD15C)
+    static let rainBottom = ThemeColor(light: 0x8A2BFF, dark: 0xA66EFF)
+    static let rainTop = ThemeColor(light: 0xF01446, dark: 0xFF4868)
 
     /// Pastille du jour, identique en clair et en sombre.
     static let today = LinearGradient(

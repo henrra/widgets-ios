@@ -3,24 +3,29 @@ import Foundation
 import MapKit
 import WidgetsCore
 
-/// Position, puis Open-Meteo, puis nom de la ville. La dernière météo reçue sert de secours.
+/// Position, puis Open-Meteo, puis nom de la ville. La dernière prévision reçue sert de secours.
+/// Commun à la météo et à la pluie : `F` dit quelle prévision charger.
 @MainActor
-enum WeatherLoader {
+enum ForecastLoader<F: Forecast> {
     enum Result {
         case noLocation
         case unavailable
-        case stored(StoredWeather)
+        case stored(StoredForecast<F>)
 
-        func status(at date: Date) -> WeatherStatus {
+        func status(at date: Date) -> ForecastStatus<F.Value> {
             switch self {
             case .noLocation: .noLocation
             case .unavailable: .unavailable
-            case .stored(let weather): weather.status(at: date)
+            case .stored(let forecast): forecast.status(at: date)
             }
         }
-    }
 
-    private static let cacheKey = "weather"
+        /// Pour ouvrir Météo au même endroit.
+        var weatherLink: URL? {
+            guard case .stored(let stored) = self else { return nil }
+            return WeatherLink.widgetLink(latitude: stored.latitude, longitude: stored.longitude)
+        }
+    }
 
     static func load() async -> Result {
         let reader = LocationReader()
@@ -56,26 +61,26 @@ enum WeatherLoader {
             city = await cityName(latitude: latitude, longitude: longitude)
         }
 
-        let weather = StoredWeather(
+        let stored = StoredForecast(
             forecast: forecast, city: city, latitude: latitude, longitude: longitude, loadedAt: .now
         )
-        UserDefaults.standard.set(try? JSONEncoder().encode(weather), forKey: cacheKey)
-        return .stored(weather)
+        UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: F.cacheKey)
+        return .stored(stored)
     }
 
-    private static func readCache() -> StoredWeather? {
-        UserDefaults.standard.data(forKey: cacheKey).flatMap {
-            try? JSONDecoder().decode(StoredWeather.self, from: $0)
+    private static func readCache() -> StoredForecast<F>? {
+        UserDefaults.standard.data(forKey: F.cacheKey).flatMap {
+            try? JSONDecoder().decode(StoredForecast<F>.self, from: $0)
         }
     }
 
-    private static func download(latitude: Double, longitude: Double) async throws -> WeatherForecast {
+    private static func download(latitude: Double, longitude: Double) async throws -> F {
         let request = URLRequest(
-            url: WeatherForecast.url(latitude: latitude, longitude: longitude), timeoutInterval: 15
+            url: F.url(latitude: latitude, longitude: longitude), timeoutInterval: 15
         )
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return try JSONDecoder().decode(WeatherForecast.self, from: data)
+        return try JSONDecoder().decode(F.self, from: data)
     }
 
     private static func cityName(latitude: Double, longitude: Double) async -> String? {

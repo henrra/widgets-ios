@@ -40,14 +40,17 @@ public struct FrenchCalendar: Sendable {
         return result
     }
 
+    /// L'heure sur 24 heures, par exemple « 01:00 ».
+    public func shortTime(of date: Date) -> String {
+        String(format: "%02d:%02d", calendar.component(.hour, from: date), calendar.component(.minute, from: date))
+    }
+
     public func isSameDay(_ first: Date, _ second: Date) -> Bool {
         calendar.isDate(first, inSameDayAs: second)
     }
 
     /// `date`, puis les prochaines heures rondes et les prochains minuits, dans l'ordre et sans doublon.
     public func hoursAndMidnights(from date: Date, hours: Int, midnights: Int) -> [Date] {
-        let start = (date.timeIntervalSinceReferenceDate / 3600).rounded(.down) * 3600
-        let nextHours = (1...hours).map { Date(timeIntervalSinceReferenceDate: start + Double($0) * 3600) }
-        return [date] + Set(nextHours + self.midnights(after: date, count: midnights)).sorted()
+        [date] + Set(date.nextSteps(of: 3600, count: hours) + self.midnights(after: date, count: midnights)).sorted()
     }
 }

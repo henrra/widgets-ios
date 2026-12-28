@@ -24,7 +24,7 @@ final class LocationPermission: NSObject, CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         MainActor.assumeIsolated {
             self.status = status
-            WidgetCenter.shared.reloadTimelines(ofKind: "CalendarWidget")
+            WidgetCenter.shared.reloadAllTimelines()
         }
     }
 }

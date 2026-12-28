@@ -39,6 +39,21 @@ struct SnapshotTests {
         try save("calendrier-sans-lieu", "2026-12-27T12:00:00Z", .noLocation)
     }
 
+    @Test(arguments: [ColorScheme.light, .dark])
+    func rain(scheme: ColorScheme) throws {
+        let now = Date(timeIntervalSince1970: 1_798_409_400)
+        let cases: [(name: String, status: RainStatus)] = [
+            ("pluie", .sample),
+            // Sec 1 h 05, puis une bruine : les barres doivent rester petites.
+            ("pluie-sec", .sample(amounts: [0, 0, 0, 0, 0, 0.1, 0.2, 0.1, 0, 0, 0, 0], now: now)),
+            ("pluie-sans-lieu", .noLocation),
+        ]
+        for (name, status) in cases {
+            try save(RainView(status: status, isWide: false), name: "\(name)-petit", size: Self.small, margin: 20, scheme: scheme)
+            try save(RainView(status: status, isWide: true), name: "\(name)-moyen", size: Self.medium, margin: 20, scheme: scheme)
+        }
+    }
+
     /// Toutes les icônes : le jour en haut, la nuit en bas.
     @Test(arguments: [ColorScheme.light, .dark])
     func skyIcons(scheme: ColorScheme) throws {

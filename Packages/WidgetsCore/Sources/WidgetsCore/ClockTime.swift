@@ -31,7 +31,6 @@ public struct ClockTime: Equatable, Sendable {
 
     /// `date`, puis le début de chacune des `count` minutes suivantes.
     public static func minutes(from date: Date, count: Int) -> [Date] {
-        let start = (date.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60
-        return [date] + (1...count).map { Date(timeIntervalSinceReferenceDate: start + Double($0) * 60) }
+        [date] + date.nextSteps(of: 60, count: count)
     }
 }

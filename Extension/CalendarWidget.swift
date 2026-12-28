@@ -20,30 +20,27 @@ struct CalendarProvider: AppIntentTimelineProvider {
         if context.isPreview {
             return CalendarEntry(date: .now, appearance: configuration.appearance, weather: .sample)
         }
-        return entries(for: [.now], weather: await WeatherLoader.load(), appearance: configuration.appearance)[0]
+        let weather = await ForecastLoader<WeatherForecast>.load()
+        return entry(for: .now, weather: weather, appearance: configuration.appearance)
     }
 
     func timeline(for configuration: AppearanceIntent, in context: Context) async -> Timeline<CalendarEntry> {
-        let weather = await WeatherLoader.load()
+        let weather = await ForecastLoader<WeatherForecast>.load()
         let now = Date.now
         // La température suit la prévision heure par heure, le jour change à minuit.
         let dates = FrenchCalendar().hoursAndMidnights(from: now, hours: 12, midnights: 3)
         return Timeline(
-            entries: entries(for: dates, weather: weather, appearance: configuration.appearance),
+            entries: dates.map { entry(for: $0, weather: weather, appearance: configuration.appearance) },
             policy: .after(now.addingTimeInterval(45 * 60))
         )
     }
 
-    private func entries(
-        for dates: [Date], weather: WeatherLoader.Result, appearance: Appearance
-    ) -> [CalendarEntry] {
-        var link: URL?
-        if case .stored(let stored) = weather {
-            link = WeatherLink.widgetLink(latitude: stored.latitude, longitude: stored.longitude)
-        }
-        return dates.map {
-            CalendarEntry(date: $0, appearance: appearance, weather: weather.status(at: $0), weatherLink: link)
-        }
+    private func entry(
+        for date: Date, weather: ForecastLoader<WeatherForecast>.Result, appearance: Appearance
+    ) -> CalendarEntry {
+        CalendarEntry(
+            date: date, appearance: appearance, weather: weather.status(at: date), weatherLink: weather.weatherLink
+        )
     }
 }
 

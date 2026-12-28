@@ -1,6 +1,5 @@
 import AppIntents
 import SwiftUI
-import WidgetKit
 
 /// Une action vide.
 struct NothingIntent: AppIntent {
@@ -13,27 +12,22 @@ struct NothingIntent: AppIntent {
     }
 }
 
-/// Cadre commun : fond, apparence choisie, et toucher sans effet.
+/// Un widget dont le toucher ne fait rien.
 /// Sans bouton, toucher un widget ouvre son app. Le bouton couvre donc tout le widget, marges comprises.
 struct StillWidget<Content: View>: View {
     let appearance: Appearance
     var margin: CGFloat = 16
     @ViewBuilder let content: Content
-    @Environment(\.colorScheme) private var systemScheme
 
     var body: some View {
-        let scheme = appearance.colorScheme(system: systemScheme)
-
-        Button(intent: NothingIntent()) {
-            content
-                .padding(margin)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(.rect)
-        }
-        .buttonStyle(StillButtonStyle())
-        .environment(\.colorScheme, scheme)
-        .containerBackground(for: .widget) {
-            Rectangle().fill(Theme.ground).environment(\.colorScheme, scheme)
+        WidgetFrame(appearance: appearance, margin: 0) {
+            Button(intent: NothingIntent()) {
+                content
+                    .padding(margin)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(StillButtonStyle())
         }
     }
 }

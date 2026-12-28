@@ -28,35 +28,35 @@ struct WeatherTests {
     func at(_ hour: Double) -> Date { Date(timeIntervalSince1970: midnight + hour * 3600) }
 
     @Test func measuredValueFirst() throws {
-        let weather = try #require(try forecast().weather(at: at(9.5), calendar: paris))
+        let weather = try #require(try forecast().value(at: at(9.5), calendar: paris))
         #expect(weather == CurrentWeather(
             temperature: 8, low: 5, high: 10, sky: Sky(kind: .clear, name: "Dégagé"), isNight: false
         ))
     }
 
     @Test func thenHourlyForecast() throws {
-        let weather = try #require(try forecast().weather(at: at(18), calendar: paris))
+        let weather = try #require(try forecast().value(at: at(18), calendar: paris))
         #expect(weather == CurrentWeather(
             temperature: 10, low: 5, high: 10, sky: Sky(kind: .rain, name: "Pluie"), isNight: true
         ))
     }
 
     @Test func nextDayHasItsOwnExtremes() throws {
-        let weather = try #require(try forecast().weather(at: at(24), calendar: paris))
+        let weather = try #require(try forecast().value(at: at(24), calendar: paris))
         #expect(weather.low == 20 && weather.high == 20)
     }
 
     @Test func missingValues() throws {
-        #expect(try forecast().weather(at: at(3), calendar: paris) == nil)
-        #expect(try forecast().weather(at: at(72), calendar: paris) == nil)
-        #expect(try forecast(currentTemperature: "null").weather(at: at(9), calendar: paris)?.temperature == 5)
+        #expect(try forecast().value(at: at(3), calendar: paris) == nil)
+        #expect(try forecast().value(at: at(72), calendar: paris) == nil)
+        #expect(try forecast(currentTemperature: "null").value(at: at(9), calendar: paris)?.temperature == 5)
     }
 
     @Test func storedWeatherGetsOldAndSurvivesJSON() throws {
-        let stored = StoredWeather(
+        let stored = StoredForecast(
             forecast: try forecast(), city: "Paris", latitude: 48.86, longitude: 2.35, loadedAt: at(9)
         )
-        let copy = try JSONDecoder().decode(StoredWeather.self, from: JSONEncoder().encode(stored))
+        let copy = try JSONDecoder().decode(StoredForecast<WeatherForecast>.self, from: JSONEncoder().encode(stored))
         #expect(copy == stored)
 
         guard case .loaded(_, "Paris", nil) = copy.status(at: at(10), calendar: paris) else {

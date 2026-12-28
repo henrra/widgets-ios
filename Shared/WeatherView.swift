@@ -7,12 +7,7 @@ struct WeatherView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            switch status {
-            case .noLocation:
-                small(Text("Sans lieu"))
-            case .unavailable:
-                small(Text("En attente"))
-            case let .loaded(weather, city, staleSince):
+            if case let .loaded(weather, _, _) = status {
                 HStack(spacing: 6) {
                     if let sky = weather.sky {
                         SkyIcon(kind: sky.kind, isNight: weather.isNight)
@@ -22,22 +17,15 @@ struct WeatherView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }
-                small(Text(verbatim: "↓\(weather.low)° ↑\(weather.high)°"))
-                if let staleSince {
-                    // Météo ancienne : on montre son âge. iOS met ce texte à jour lui-même.
-                    small(Text(staleSince, style: .relative))
-                } else {
-                    small(Text(verbatim: city ?? "Ici"))
-                }
+                Text(verbatim: "↓\(weather.low)° ↑\(weather.high)°")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.secondary)
             }
+            PlaceText(status: status, size: 15)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func small(_ text: Text) -> some View {
-        text.font(.system(size: 15)).foregroundStyle(Theme.secondary)
     }
 }
 
