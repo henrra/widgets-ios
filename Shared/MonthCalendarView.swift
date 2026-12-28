@@ -109,7 +109,8 @@ private struct MonthGridView: View {
             Circle()
                 .fill(isToday ? AnyShapeStyle(.white) : AnyShapeStyle(Theme.accent))
                 .frame(width: isToday ? 2.5 : 3, height: isToday ? 2.5 : 3)
-                .padding(.bottom, isToday ? 1 : 0)
+                // Hors de la pastille, le point descend un peu vers l'espace entre deux lignes.
+                .offset(y: isToday ? -0.75 : 1)
                 .widgetAccentable()
         }
     }
@@ -121,6 +122,8 @@ private struct MonthGridView: View {
                 Text(verbatim: "\(number)")
                     .fontWeight(.bold)
                     .foregroundStyle(.white)
+                    // Avec un point, le chiffre monte un peu pour lui laisser la place.
+                    .offset(y: busyDays.contains(number) ? -1.5 : 0)
                     .background {
                         Capsule()
                             .fill(Theme.today)

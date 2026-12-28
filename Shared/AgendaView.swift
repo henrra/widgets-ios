@@ -5,7 +5,8 @@ import WidgetsCore
 /// Le jour à gauche, les prochains événements à droite.
 struct AgendaView: View {
     /// Autant de lignes que la hauteur d'un rectangle le permet.
-    static let maxLines = 5
+    /// `nonisolated` : une constante, lisible aussi hors du fil principal.
+    nonisolated static let maxLines = 5
 
     let date: Date
     /// nil sans autorisation.

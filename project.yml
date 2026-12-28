@@ -28,6 +28,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: fr.rado.widgets
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        # Seulement du HTTPS : rien à déclarer à Apple sur le chiffrement.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Vos événements sont affichés dans les widgets. Ils restent sur votre iPhone.
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Votre position sert à afficher la météo dans les widgets.
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
