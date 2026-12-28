@@ -22,6 +22,8 @@ enum Theme {
     static let ground = ThemeColor(light: 0xFBF7F4, dark: 0x121214)
     static let ink = ThemeColor(light: 0x2B0A4A, dark: 0xFFFFFF)
     static let secondary = ThemeColor(light: 0x7A3E9D, dark: 0xCDB5EE)
+    static let hourHand = ThemeColor(light: 0x8A2BFF, dark: 0xA66EFF)
+    static let minuteHand = ThemeColor(light: 0xE8104F, dark: 0xFF4868)
 }
 
 extension Color {

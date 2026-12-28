@@ -1,6 +1,7 @@
 import SwiftUI
 import Testing
 import UIKit
+import WidgetsCore
 // `@testable` donne accès aux types `internal` de l'app, comme `InternalsVisibleTo` en C#.
 @testable import Widgets
 
@@ -11,16 +12,10 @@ struct SnapshotTests {
     /// Tailles d'un iPhone de 402 points de large, comme dans reference/images.
     static let small = CGSize(width: 162, height: 162)
 
-    /// Une date fixe, pour comparer les images d'un lancement à l'autre.
-    let date: Date
-
-    init() throws {
-        date = try Date("2026-12-27T12:00:00Z", strategy: .iso8601)
-    }
-
     @Test(arguments: [ColorScheme.light, .dark])
-    func day(scheme: ColorScheme) throws {
-        try save(DayView(date: date), name: "jour-petit", size: Self.small, scheme: scheme)
+    func clock(scheme: ColorScheme) throws {
+        // 10 h 10, comme sur l'image du modèle.
+        try save(ClockView(time: ClockTime(hour: 10, minute: 10)), name: "horloge-aiguilles", size: Self.small, scheme: scheme)
     }
 
     private func save(_ view: some View, name: String, size: CGSize, scheme: ColorScheme) throws {
