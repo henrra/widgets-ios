@@ -21,11 +21,35 @@ struct SnapshotTests {
 
     @Test(arguments: [ColorScheme.light, .dark])
     func calendar(scheme: ColorScheme) throws {
-        // Le jour du modèle, puis un mois de six semaines, où les lignes sont plus serrées.
-        for (name, iso) in [("calendrier", "2026-12-27T12:00:00Z"), ("calendrier-6-semaines", "2026-08-15T12:00:00Z")] {
-            let date = try Date(iso, strategy: .iso8601)
-            try save(MonthCalendarView(date: date), name: name, size: Self.medium, margin: 20, scheme: scheme)
+        func save(_ name: String, _ iso: String, _ weather: WeatherStatus) throws {
+            let view = MonthCalendarView(date: try Date(iso, strategy: .iso8601), weather: weather)
+            try self.save(view, name: name, size: Self.medium, margin: 20, scheme: scheme)
         }
+        func loaded(_ temperature: Int, _ low: Int, _ high: Int, code: Int, city: String) -> WeatherStatus {
+            let weather = CurrentWeather(
+                temperature: temperature, low: low, high: high, sky: Sky(code: code), isNight: false
+            )
+            return .loaded(weather, city: city, staleSince: nil)
+        }
+
+        // Le jour du modèle, puis les textes les plus longs avec un mois de six semaines, puis sans position.
+        try save("calendrier", "2026-12-27T12:00:00Z", loaded(5, 3, 8, code: 3, city: "San Francisco"))
+        try save("calendrier-long", "2026-08-15T12:00:00Z",
+                 loaded(-10, -12, -10, code: 61, city: "Saint-Germain-en-Laye"))
+        try save("calendrier-sans-lieu", "2026-12-27T12:00:00Z", .noLocation)
+    }
+
+    /// Toutes les icônes : le jour en haut, la nuit en bas.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func skyIcons(scheme: ColorScheme) throws {
+        let icons = VStack(spacing: 24) {
+            ForEach([false, true], id: \.self) { isNight in
+                HStack(spacing: 14) {
+                    ForEach(Sky.Kind.allCases, id: \.self) { SkyIcon(kind: $0, isNight: isNight) }
+                }
+            }
+        }
+        try save(icons, name: "icones-meteo", size: Self.medium, scheme: scheme)
     }
 
     private func save(

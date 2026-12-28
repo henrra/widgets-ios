@@ -39,4 +39,15 @@ public struct FrenchCalendar: Sendable {
         }
         return result
     }
+
+    public func isSameDay(_ first: Date, _ second: Date) -> Bool {
+        calendar.isDate(first, inSameDayAs: second)
+    }
+
+    /// `date`, puis les prochaines heures rondes et les prochains minuits, dans l'ordre et sans doublon.
+    public func hoursAndMidnights(from date: Date, hours: Int, midnights: Int) -> [Date] {
+        let start = (date.timeIntervalSinceReferenceDate / 3600).rounded(.down) * 3600
+        let nextHours = (1...hours).map { Date(timeIntervalSinceReferenceDate: start + Double($0) * 3600) }
+        return [date] + Set(nextHours + self.midnights(after: date, count: midnights)).sorted()
+    }
 }

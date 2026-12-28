@@ -2,29 +2,45 @@ import SwiftUI
 import WidgetKit
 import WidgetsCore
 
-/// Calendrier du mois : le jour à gauche, le mois et les numéros de semaine à droite.
-/// La météo viendra sous le jour, à l'étape 5.
+/// Calendrier du mois : le jour et la météo à gauche, le mois et les numéros de semaine à droite.
 struct MonthCalendarView: View {
+    static let sideWidth: CGFloat = 86
+
     let date: Date
+    let weather: WeatherStatus
     private let calendar = FrenchCalendar()
 
-    init(date: Date) {
+    init(date: Date, weather: WeatherStatus) {
         self.date = date
+        self.weather = weather
     }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Text(calendar.shortDay(of: date))
-                .font(.system(size: 28, weight: .bold))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .widgetAccentable()
-                .frame(width: 86, height: 35, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(calendar.shortDay(of: date))
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .widgetAccentable()
+                    .frame(height: 35)
+                Spacer(minLength: 0)
+                WeatherView(status: weather)
+            }
+            .frame(width: Self.sideWidth, alignment: .leading)
             MonthGridView(month: calendar.month(containing: date))
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(calendar.shortDay(of: date)), semaine \(calendar.weekNumber(of: date))")
+        .accessibilityLabel(spokenText)
+    }
+
+    private var spokenText: String {
+        var parts = [calendar.shortDay(of: date), "semaine \(calendar.weekNumber(of: date))"]
+        if case let .loaded(weather, city, _) = weather {
+            parts += [weather.sky?.name, "\(weather.temperature) degrés", city].compactMap { $0 }
+        }
+        return parts.joined(separator: ", ")
     }
 }
 

@@ -28,6 +28,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: fr.rado.widgets
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Votre position sert à afficher la météo dans les widgets.
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
     dependencies:
       - package: WidgetsCore
@@ -47,6 +48,9 @@ targets:
         CFBundleDisplayName: Widgets
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Sans cette clé, iOS ne donne jamais la position à un widget.
+        NSWidgetWantsLocation: true
+        NSLocationWhenInUseUsageDescription: Votre position sert à afficher la météo dans les widgets.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     dependencies:
