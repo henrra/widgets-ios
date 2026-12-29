@@ -1,5 +1,7 @@
 # Installer l'app avec TestFlight
 
+Pas nécessaire pour un seul iPhone : voir plutôt [IPHONE.md](IPHONE.md), sans compte payant.
+
 Tout se fait dans un navigateur, sans Mac. Les noms des menus d'Apple peuvent changer un peu.
 
 ## 1. Compte Apple Developer
@@ -48,12 +50,4 @@ Onglet « Actions », « TestFlight », « Run workflow ». Sans les secrets, le
 
 Une version TestFlight expire après 90 jours : relancer le workflow pour en avoir une nouvelle.
 
-## À vérifier sur l'iPhone
-- [ ] Les cinq widgets apparaissent dans la galerie.
-- [ ] Les horloges avancent à chaque minute, même après deux heures.
-- [ ] Toucher une horloge ou la grille du mois n'ouvre rien.
-- [ ] Toucher la météo ou la pluie ouvre Météo. Toucher l'agenda ouvre Calendrier.
-- [ ] La météo et la ville sont justes.
-- [ ] Les événements et les points sont justes.
-- [ ] Le réglage « Apparence » marche : Automatique, Sombre, Clair.
-- [ ] Tout reste lisible en mode teinté et en mode transparent.
+La liste des points à vérifier est dans [IPHONE.md](IPHONE.md).

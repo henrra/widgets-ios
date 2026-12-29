@@ -22,7 +22,7 @@ Le code d'origine est dans `reference/`, les images du rendu voulu dans `referen
 4. **Calendrier du mois**, rectangle, d'abord sans météo.
 5. Météo du calendrier, puis widget **Pluie**, puis **Horloge numérique**.
 6. Événements du calendrier de l'iPhone (EventKit) : demandé au début, impossible dans les widgets Claude.
-7. Compte payant, signature, TestFlight.
+7. Installer sur l'iPhone 18 Pro de Rado seulement : le workflow « IPA » crée un IPA non signé, installé depuis Ubuntu avec iloader (`docs/IPHONE.md`). TestFlight est prêt mais facultatif (`docs/TESTFLIGHT.md`).
 
 Fais une étape à la fois, et attends les images du workflow avant de passer à la suivante.
 Les minutes macOS de GitHub sont comptées sur un dépôt privé : évite les lancements inutiles.

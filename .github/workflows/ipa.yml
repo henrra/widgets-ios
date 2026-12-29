@@ -1,0 +1,71 @@
+name: IPA
+
+# Compile l'app pour un vrai iPhone, sans la signer. Voir docs/IPHONE.md pour l'installer.
+on:
+  workflow_dispatch:
+  # Et quand ce fichier change, pour le vérifier.
+  push:
+    branches: [main]
+    paths: [".github/workflows/ipa.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipa
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: Créer l'IPA
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/projet-xcode
+
+      - name: Compiler pour iPhone
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Widgets.xcodeproj \
+            -scheme Widgets \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Widgets.xcarchive" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify --renderer github-actions
+
+      # Un IPA est un zip qui contient un dossier « Payload » avec l'app.
+      - name: Créer l'IPA
+        run: |
+          mkdir Payload
+          cp -R "$RUNNER_TEMP/Widgets.xcarchive/Products/Applications/Widgets.app" Payload/
+          zip -qry Widgets.ipa Payload
+
+      - name: Contrôler l'IPA
+        run: |
+          app=Payload/Widgets.app
+          extension="$app/PlugIns/WidgetsExtension.appex"
+          value() { plutil -extract "$2" raw "$1/Info.plist"; }
+
+          test -f "$app/Assets.car"
+          test -f "$extension/PrivacyInfo.xcprivacy"
+          test "$(value "$extension" NSWidgetWantsLocation)" = true
+          lipo "$app/Widgets" -verify_arch arm64
+          lipo "$extension/WidgetsExtension" -verify_arch arm64
+          for bundle in "$app" "$extension"; do
+            echo "::notice::$(value "$bundle" CFBundleIdentifier), version $(value "$bundle" CFBundleShortVersionString) ($(value "$bundle" CFBundleVersion)), iOS $(value "$bundle" MinimumOSVersion) minimum"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Widgets.ipa
+          # Le fichier est déjà un zip : on le télécharge tel quel.
+          archive: false
+          if-no-files-found: error

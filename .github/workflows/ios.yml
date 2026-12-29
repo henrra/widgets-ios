@@ -3,8 +3,13 @@ name: iOS
 on:
   push:
     branches: [main]
-    # Pas de lancement pour la documentation.
-    paths-ignore: ["**.md", "reference/**", ".gitignore"]
+    # Pas de lancement pour la documentation, ni pour les workflows d'installation.
+    paths-ignore:
+      - "**.md"
+      - "reference/**"
+      - ".gitignore"
+      - ".github/workflows/ipa.yml"
+      - ".github/workflows/testflight.yml"
   workflow_dispatch:
 
 permissions:
@@ -34,20 +39,10 @@ jobs:
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      XCODEGEN_VERSION: 2.49.1
-      XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
     steps:
       - uses: actions/checkout@v7
 
-      - name: Installer XcodeGen
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
-          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
-
-      - name: Créer le projet Xcode
-        run: xcodegen generate
+      - uses: ./.github/actions/projet-xcode
 
       - name: Compiler et dessiner les widgets
         env:
